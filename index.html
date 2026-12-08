@@ -93,6 +93,15 @@ header .lead{font-size:13px;opacity:.95}
 
 .rule2{margin:14px 0 0;padding-top:10px;border-top:1px dashed #c9d0e6;list-style:none;font-size:12px;color:#44507a}
 .rule2 li{margin-bottom:3px}
+
+.winSheep{width:88px;height:88px;margin:0 auto 4px;animation:hop 1s ease-in-out infinite}
+.winSheep svg{width:100%;height:100%}
+@keyframes hop{50%{transform:translateY(-8px)}}
+.rrow{display:flex;gap:12px;align-items:center}
+.rs{width:58px;height:58px;flex:none}
+.rs svg{width:100%;height:100%}
+#confetti{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+@media (prefers-reduced-motion:reduce){.winSheep{animation:none}}
 .again{
   display:none;margin:12px 16px 0;width:calc(100% - 32px);border:2px solid var(--blue);background:#fff;color:var(--blue);
   font:inherit;font-weight:700;font-size:15px;border-radius:999px;padding:10px 0;cursor:pointer
@@ -187,8 +196,8 @@ function rnd(n){
   }
   return Math.floor(Math.random()*n);
 }
-// 絵柄の出やすさ（富士・鷹・茄子・羊）。羊が3つ揃う確率は約45%（合計60のうち羊46）
-var WEIGHTS=[5,5,4,46];
+// 絵柄の出やすさ（富士・鷹・茄子・羊）。羊が約67%で、羊が3つ揃う確率は約30%（合計36のうち羊24）
+var WEIGHTS=[4,4,4,24];
 function pick(){
   var t=0,i; for(i=0;i<WEIGHTS.length;i++) t+=WEIGHTS[i];
   var x=rnd(t);
@@ -251,10 +260,40 @@ function nowText(){
   }
   function stopNext(){ for(var i=0;i<3;i++){ if(!stopped[i]){ stopReel(i); return; } } }
   function autoStop(){ stopNext(); if(state==="spinning") autoT=setTimeout(autoStop,500); }
+
+  // 紙吹雪（当たったとき）。外部ライブラリなし
+  function confetti(){
+    if(reduce) return;
+    var old=document.getElementById("confetti"); if(old) old.remove();
+    var cv=document.createElement("canvas"); cv.id="confetti";
+    var W=cv.width=window.innerWidth, H=cv.height=window.innerHeight;
+    document.body.appendChild(cv);
+    var ctx=cv.getContext("2d");
+    var colors=["#173993","#FCC600","#FF9DB0","#3FA66B","#FF5A3C","#5B7FD6"];
+    var ps=[], i;
+    for(i=0;i<150;i++){
+      ps.push({x:W/2+(Math.random()-.5)*W*.3, y:H*.35,
+        vx:(Math.random()-.5)*14, vy:-Math.random()*13-4,
+        w:6+Math.random()*7, h:4+Math.random()*6, r:Math.random()*6.28, vr:(Math.random()-.5)*.4,
+        c:colors[(Math.random()*colors.length)|0]});
+    }
+    var t0=Date.now();
+    (function frame(){
+      var t=Date.now()-t0;
+      ctx.clearRect(0,0,W,H);
+      ps.forEach(function(q){
+        q.vy+=.35; q.vx*=.992; q.x+=q.vx; q.y+=q.vy; q.r+=q.vr;
+        ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.r);
+        ctx.globalAlpha=Math.max(0,1-Math.max(0,t-2200)/800);
+        ctx.fillStyle=q.c; ctx.fillRect(-q.w/2,-q.h/2,q.w,q.h); ctx.restore();
+      });
+      if(t<3000) requestAnimationFrame(frame); else cv.remove();
+    })();
+  }
   function finish(r){
     var j=judge(r), h="";
     if(j.type==="win"){
-      h='<div class="top"><span class="badge">応募資格ゲット</span><h2>'+j.title+'</h2></div>'+
+      h='<div class="top"><div class="winSheep">'+SYMBOLS[3].svg+'</div><span class="badge">応募資格ゲット</span><h2>'+j.title+'</h2></div>'+
         '<div class="body">'+
         '<div class="meta"><span>'+nowText()+'</span><span>No. <b>'+code6()+'</b></span></div>'+
         '<p class="prize">'+j.sub+'</p>'+
@@ -273,13 +312,13 @@ function nowText(){
         '</ul>'+
         '</div>';
     }else{
-      h='<h2>'+j.title+'</h2><p>'+j.msg+'</p>';
+      h='<div class="rrow"><span class="rs">'+SYMBOLS[3].svg+'</span><div><h2>'+j.title+'</h2><p>'+j.msg+'</p></div></div>';
     }
     box.className="result show "+j.type;
     box.innerHTML=h;
     again.classList.add("show");
     setBtn();
-    if(j.type==="win"){ box.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"}); }
+    if(j.type==="win"){ confetti(); box.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"}); }
   }
   btn.addEventListener("click",function(){ if(state==="idle") spin(); else stopNext(); });
   reels.forEach(function(el,i){ el.addEventListener("click",function(){ stopReel(i); }); });
